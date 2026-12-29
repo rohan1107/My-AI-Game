@@ -87,8 +87,22 @@ function manual(){
 function settings(){
   panel('Settings',`
     <h2>Audio & controls</h2>
-    <label class="row">Sound effects<input id="vol" type="range" min="0" max="1" step=".05" value="${options.muted?0:options.volume}"></label>
-    <label class="row">Look speed<input id="sens" type="range" min=".25" max="2.5" step=".05" value="${options.sensitivity}"></label>
+    <div class="row slider">
+      <label for="vol">Sound effects</label>
+      <input id="vol" type="range" min="0" max="100" step="5">
+      <output for="vol"></output>
+    </div>
+    <div class="row slider">
+      <label for="sens">Look speed</label>
+      <input id="sens" type="range" min="25" max="250" step="5">
+      <output for="sens"></output>
+    </div>
+    <div class="row slider">
+      <label for="aimSens">Aim sensitivity</label>
+      <input id="aimSens" type="range" min="10" max="200" step="5" aria-describedby="aimHint">
+      <output for="aimSens"></output>
+    </div>
+    <p id="aimHint">Lower this for finer control when aiming down sights. 100% keeps each weapon’s usual aim speed.</p>
     <h2>Graphics</h2>
     <label class="row">Quality<select id="detail"><option>Auto</option><option>Performance</option><option>High</option></select></label>
     <label class="row">Motion blur<input id="blur" type="checkbox"></label>
@@ -96,8 +110,24 @@ function settings(){
     <button class="secondary" id="save">Done</button>`)
   $('detail').value=options.detail
   $('blur').checked=options.blur
-  $('sens').oninput=e=>{options.sensitivity=+e.target.value;persist()}
-  $('vol').oninput=e=>{options.volume=+e.target.value;options.muted=false;updateTools();persist()}
+  function bindPercent(id,key){
+    const slider=$(id), readout=slider.nextElementSibling
+    slider.value=Math.round(100*(key==='volume' && options.muted ? 0 : options[key]))
+    function display(){
+      readout.value=slider.value+'%'
+      slider.setAttribute('aria-valuetext',readout.value)
+    }
+    display()
+    slider.oninput=()=>{
+      options[key]=slider.valueAsNumber/100
+      if(key==='volume'){options.muted=false;updateTools()}
+      display()
+      persist()
+    }
+  }
+  bindPercent('vol','volume')
+  bindPercent('sens','sensitivity')
+  bindPercent('aimSens','aimSensitivity')
   $('blur').onchange=e=>{options.blur=e.target.checked;persist()}
   $('detail').onchange=e=>{options.detail=e.target.value;persist()}
   $('save').onclick=dismiss

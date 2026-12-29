@@ -30,6 +30,8 @@ Everyone can treat injuries and revive a nearby teammate. Medic takes 1.2 second
 
 On a touch device use the left stick to move, drag on the right to look and tap the action buttons. Landscape gives a wider view. A WebGL 2 browser with hardware acceleration is recommended. Use Performance in Settings to reduce rendering cost.
 
+Use **Settings → Aim sensitivity** in the lobby or pause menu to adjust aiming from 10% to 200% without changing free look. At 100%, each weapon keeps its original zoom sensitivity. Changes save automatically in this browser.
+
 ## Development
 
 Use Node 20.19+ or a compatible newer release and npm.

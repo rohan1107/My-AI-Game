@@ -24,7 +24,8 @@ export function controls(player,pause){
     weapon=((weapon??player.weapon)+n+step)%n
   }
   function turn(dx,dy){
-    const speed=.00235*options.sensitivity*(aim?(player.role===0&&player.weapon===0?.37:.64):1)
+    const zoomScale=player.role===0 && player.weapon===0 ? .37 : .64
+    const speed=.00235*options.sensitivity*(aim ? zoomScale*options.aimSensitivity : 1)
     yaw+=dx*speed
     pitch=Math.min(1.26,Math.max(-1.28,pitch-dy*speed))
   }

@@ -95,7 +95,10 @@ dialog::backdrop{background:#050b12b8;backdrop-filter:blur(9px)}
 #dialog .row{min-height:2.6em;gap:1rem;justify-content:space-between;border-bottom:var(--line)}
 kbd{display:inline-block;min-width:1.9em;font:500 .88em var(--mono);border:1px solid #95abc06e;background:#1d2a36;padding:.15em .5em;text-align:center;text-transform:uppercase;color:#fff}
 select,input[type=text]{border:var(--line);background:#111c24;padding:.55rem;max-width:13rem;min-width:0}
-input[type=range]{width:11.5rem}
+#dialog .slider{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(4rem,11.5rem) 4.2ch;gap:.8rem}
+.slider input{width:100%;margin:0;min-width:0;min-height:2.5rem;cursor:pointer}
+.slider output{font:500 max(12px,.85em) var(--mono);color:var(--bright);text-align:right}
+#dialog #aimHint{font-size:.94em;margin-top:.7em}
 input{accent-color:var(--orange)}
 input[type=text]{letter-spacing:.17em;text-transform:uppercase;font-family:var(--mono)}
 #notice{position:fixed;z-index:10;top:12%;left:50%;transform:translateX(-50%);background:#0a151eeb;padding:1rem 2rem;border-left:3px solid var(--orange);font-size:1.1rem}
@@ -131,5 +134,8 @@ input[type=text]{letter-spacing:.17em;text-transform:uppercase;font-family:var(-
   :root{font-size:1.85vh}
   .icon{height:3.7rem;width:3.7rem}
   #dialog{font-size:14px}
+  #dialog .slider{grid-template-columns:1fr 43% 3em}
+  #dialog .slider input{min-height:32px}
+  #dialog h2{font-size:12px}
   dialog{width:55vw}
 }
