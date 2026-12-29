@@ -50,6 +50,14 @@ The browser host owns the simulation. Remote clients send controls over WebRTC a
 
 Three.js renders an original alpine arena with procedurally textured terrain, normal maps, roughness and ambient occlusion maps, an HDR sky, a panoramic mountain backdrop, soft shadows, and a planar reflection on nearby meltwater. The trees approximate light transmission through needles. Snow particles, shaded light shafts, an adjustable motion blur pass and color grading finish the scene. The menu uses separate original artwork. Sound effects are synthesized locally with Web Audio.
 
+## Alpine operators
+
+[View all three classes from the front and back](docs/operators.jpg) or download a textured model for [Recon](docs/models/recon.glb), [Assault](docs/models/assault.glb) or [Medic](docs/models/medic.glb).
+
+Frostline builds the models in Three.js from [the operator parts](src/operator/) and shares each outfit across all three teams. [The animation code](src/actors.js) places boots from the operator's movement and solves elbow and knee positions as the weapon and stance change. The GLB files capture a single standing pose with movable parts and embedded materials. In-game movement, team colors and snow shading run in the browser.
+
+Run `npm run test:operators` with Chrome installed to check all nine characters and render the preview sheet. Add `-- --export` to generate GLBs in `.qa/` and check that each file reloads with embedded textures and the same dimensions.
+
 ## Publishing
 
 Production is the Vercel project `rohan-cca8/frostline-game`. The current workflow publishes via the Vercel CLI. For a fresh checkout, authenticate the CLI and link it using `vercel link --project frostline-game --scope rohan-cca8`. From clean, committed `main`, run `npm run ship` to test, build, push and deploy that iteration. No secrets are stored in the repository.

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "node --test test/sim.test.js",
     "test:rooms": "node scripts/check-rooms.mjs",
+    "test:operators": "node scripts/check-operators.mjs",
     "ship": "npm test && npm run build && git push -u origin main && vercel deploy --prod --yes --scope rohan-cca8"
   },
   "dependencies": {
