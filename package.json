@@ -1,0 +1,27 @@
+{
+  "name": "frostline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/sim.test.js",
+    "test:rooms": "node scripts/check-rooms.mjs",
+    "ship": "npm test && npm run build && git push -u origin main && vercel deploy --prod --yes --scope rohan-cca8"
+  },
+  "dependencies": {
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "lucide": "^1.96.0",
+    "peerjs": "^1.5.5",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^7.3.8"
+  }
+}

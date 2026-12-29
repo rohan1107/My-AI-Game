@@ -1,0 +1,10 @@
+References/
+.analysis/
+.qa/
+docs/
+test/
+scripts/
+.git/
+node_modules/
+dist/
+.env*

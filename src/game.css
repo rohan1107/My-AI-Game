@@ -1,0 +1,22 @@
+#game,#view,#hud,#touch{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;user-select:none;touch-action:none}
+#game{background:#091019}
+#view{display:block;cursor:none;outline:none}
+#hud,#touch{pointer-events:none}
+#touch{--key:clamp(37px,9vmin,64px)}
+#touch button,#stick{pointer-events:auto;touch-action:none;background:#0d1725ab;color:white;border:1px solid #eef7ff9e;position:absolute;font:700 clamp(10px,2.3vmin,15px) var(--display);width:var(--key);height:var(--key);border-radius:50%;letter-spacing:.02em;text-shadow:0 1px 3px #000}
+#touch button:active,#touch .on{background-color:#d36822b0}
+#touch .touchset{position:absolute;bottom:3%;right:3%;width:calc(var(--key)*5);height:calc(var(--key)*2.6)}
+#menuKey{top:3%;right:2%}
+#touch #shootKey{width:calc(var(--key)*1.42);height:calc(var(--key)*1.42);right:0;top:0;background:#d3682280}
+#aimKey{right:calc(var(--key)*1.6);top:0}
+#healKey{bottom:0;right:calc(var(--key)*1.25)}
+#powerKey{right:calc(var(--key)*2.8);top:0}
+#swapKey{bottom:0;right:calc(var(--key)*2.45)}
+#reloadKey{bottom:0;right:0}
+#duckKey{bottom:0;right:calc(var(--key)*3.65)}
+#stick{display:grid;place-items:center;bottom:4%;left:6%;height:calc(var(--key)*2.42);width:calc(var(--key)*2.42);background:#0f172b66}
+.knob{background:#dfebf4b0;width:41%;height:41%;border-radius:50%;border:1px solid white}
+@media(orientation:portrait){
+ #touch .touchset{bottom:4%}
+ #stick{left:4%}
+}

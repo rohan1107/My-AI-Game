@@ -1,0 +1,5 @@
+<svg width="570" height="160" xmlns="http://www.w3.org/2000/svg">
+<filter id="n" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".37" numOctaves="3" seed="6"/>
+<feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -4 0 0 0 3.62"/>
+</filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
