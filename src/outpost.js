@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { ground, covers } from './map.js'
+import { ground, covers, mapId } from './map.js'
 import { batch } from './flora.js'
 import { rng } from './alpine.js'
 
@@ -33,7 +33,7 @@ export function relay(scene,maps) {
   const bags = batch(new RoundedBoxGeometry(1,1,1,1,.23),matte)
   const lamps = batch(new T.SphereGeometry(.5,8,6),new T.MeshBasicMaterial(),false,false)
   const numbers = batch(new T.PlaneGeometry(1,1),
-    new T.MeshLambertMaterial({map:stencil('R   //   07'),alphaTest:.4}),false)
+    new T.MeshLambertMaterial({map:stencil(['R   //   07','IRON   82','PINE   12'][mapId]),alphaTest:.4}),false)
   const dark = 0x363b3c, safety = 0xf49328, pale = 0xd8d7d1, paint = 0xb94625
   let nr = 0
   const aerials = []
@@ -47,7 +47,7 @@ export function relay(scene,maps) {
         l,b,e,color,yaw,0,roll)
     }
     if (type==='wall') {
-      put(bulk,0,.14,0,long,.82,depth,0x969994)
+      put(bulk,0,-.055,0,long,1.21,depth,0x969994)
       put(bulk,0,.77,0,long,.92,depth*.52,0xa6a9a6)
       put(bulk,0,1.26,0,long,.08,depth*.55,0xdee5ea)
       for (let k=-2;k<=2;k++) for (const s of [-1,1]) {
@@ -57,6 +57,8 @@ export function relay(scene,maps) {
       for (const s of [-1,1]) put(beams,s*long*.43,.88,0,.1,.85,depth*.58,dark)
     }
     if (type==='sandbags') {
+      // Set the lowest course into the bank on slopes.
+      if (mapId && Math.hypot(x,z)>14) put(bulk,0,-.34,0,long,.81,depth*.94,0x705939)
       const cols = Math.round(long/.89)
       for (let row=0;row<5;row++) {
         for (let k=0;k<cols;k++) {
@@ -68,8 +70,9 @@ export function relay(scene,maps) {
     }
     if (type==='crate' || type==='cargo') {
       const crate = type==='crate'
-      const color = crate ? 0x73705a : [0x49606a,0x9b4027,0x445155][nr++%3]
-      put(bulk,0,(h-.7)*.5,0,long-.08,h+.65,depth-.12,color)
+      const paintwork = [[0x49606a,0x9b4027,0x445155],[0x526b6e,0xaa501c,0xe3a636],[0x585d42,0x425951,0x917753]]
+      const color = crate ? 0x73705a : paintwork[mapId][nr++%3]
+      put(bulk,0,(h-1.25)*.5,0,long-.08,h+1.2,depth-.12,color)
       put(beams,0,h,0,long,.07,depth,0xd2d9df)
       for (const side of [-1,1]) {
         for (const v of [.12,h-.14]) {
@@ -92,6 +95,81 @@ export function relay(scene,maps) {
             z+side*(depth*.5+.044)*cos(yaw),1.56,.49,1,0xffffff,yaw+(side<0?PI:0))
         }
       }
+    }
+    if (type==='derrick') {
+      // Ore hoist, winding wheels and a cross-braced headframe.
+      const top = 14.5 + aerials.length*1.5
+      const ochre = 0xe9972c
+      bulk.add(x,y+h*.39,z,w,h*1.22,d,0x8b7561)
+      aerials.push(new T.Vector3(x,y+top+.9,z))
+      for (const s of [-1,1]) {
+        for (let k=-3;k<=3;k++) {
+          beams.add(x+k*.4,y+h*.54,z+s*d*.5,.33,2.65,.14,k%2?paint:0xcc6231)
+          beams.add(x+s*w*.5,y+h*.54,z+k*.4,.14,2.65,.33,dark)
+        }
+        // Braced steel columns taper towards the hoist.
+        const run = (top-h)/4
+        for (let j=0;j<4;j++) {
+          const center = y+h+(j+.5)*run
+          const edge = 1.84-.2*(j+.5)
+          for (const t of [-1,1]) {
+            beams.add(x+s*edge,center,z+t*edge,.21,run+.1,.21,ochre,0,-t*.2/run,s*.2/run)
+            const length = Math.hypot(run,edge*2)
+            const slope = Math.atan2(edge*2,run)
+            beams.add(x,center,z+s*edge,.124,length,.13,dark,0,-s*.2/run,t*slope)
+            beams.add(x+s*edge,center,z,.13,length,.124,dark,0,t*slope,s*.2/run)
+          }
+          beams.add(x,center-run*.5,z+s*edge,edge*2+.56,.19,.27,ochre)
+          beams.add(x+s*edge,center-run*.5,z,.27,.19,edge*2+.56,ochre)
+        }
+        const hub = y+top+1.08
+        pipes.add(x+s*.8,hub,z,2.52,.34,2.52,dark,0,0,PI/2)
+        pipes.add(x+s*.8,hub,z,2.18,.38,2.18,paint,0,0,PI/2)
+        pipes.add(x+s*.8,hub,z,.6,.54,.6,ochre,0,0,PI/2)
+        for (let i=0;i<4;i++) {
+          beams.add(x+s*.8,hub,z,.41,2.32,.13,ochre,0,i*PI/4)
+        }
+        for (let k=0;k<3;k++) {
+          beams.add(x+s*(.62+k*.14),y+(top+h)*.5,z-.92,.039,top-h,.039,dark)
+        }
+      }
+      beams.add(x,y+h,z,4.36,.4,4.36,dark)
+      beams.add(x,y+top,z,3.45,.32,3.55,ochre)
+      pipes.add(x,y+top+1.08,z,.38,2.46,.38,dark,0,0,PI/2)
+      pipes.add(x,y+top+1.72,z,.14,1.66,.14,dark)
+      beams.add(x,y+top+2.38,z,.5,.14,.5,ochre)
+      lamps.add(x,y+top+2.59,z,.44,.44,.44,0xff451a)
+    }
+    if (type==='tower') {
+      // Enclosed guard bunker with a louvred observation deck and radio whip.
+      const green = 0x53604b, wood = 0x8b6c47, olive = 0x78815a
+      const top = h+5
+      bulk.add(x,y+h*.4,z,w,h*1.2,d,0x827b68)
+      aerials.push(new T.Vector3(x,y+top+2.8,z))
+      for (const s of [-1,1]) {
+        for (const t of [-1,1]) {
+          const u=x+s*1.86, v=z+t*1.86
+          beams.add(u,y+top*.5,v,.23,top,.23,wood)
+          beams.add(x,y+h+2.55,z+s*1.86,.14,6.21,.16,wood,0,0,t*.635)
+          beams.add(x+s*1.86,y+h+2.55,z,.16,6.21,.14,wood,0,t*.635)
+          beams.add(u,y+top+1,v,.15,2.45,.15,wood)
+        }
+        for (let j=-4;j<=4;j++) {
+          beams.add(x+j*.44,y+h*.5,z+s*d*.5,.4,h,.11,j%2 ? olive:green)
+          beams.add(x+s*w*.5,y+h*.5,z+j*.44,.11,h,.4,j%2 ? green:olive)
+          beams.add(x+j*.56,y+top+.46,z+s*2.66,.048,1,.048,dark)
+          beams.add(x+s*2.66,y+top+.46,z+j*.56,.048,1,.048,dark)
+        }
+        beams.add(x,y+top+1,z+s*2.66,5.5,.073,.073,dark)
+        beams.add(x+s*2.66,y+top+1,z,.073,.073,5.5,dark)
+        beams.add(x+s*1.44,y+top+2.76,z,.19,3.2,5.66,green,0,0,s*1.28)
+      }
+      beams.add(x,y+h,z,w+.27,.26,d+.27,green)
+      beams.add(x,y+top,z,5.5,.25,5.5,wood)
+      bulk.add(x,y+top+.61,z,3.9,1.14,3.9,green)
+      bulk.add(x,y+top+1.7,z,3.61,1.11,3.61,0x253534)
+      pipes.add(x,y+top+4,z,.09,6,.09,dark)
+      lamps.add(x,y+top+7,z,.27,.27,.27,0xff451a)
     }
     if (type==='mast') {
       const height = [21,13,9][aerials.length]

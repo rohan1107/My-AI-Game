@@ -9,7 +9,7 @@ export function startGame({state,slot,room,lobby,pauseMenu,end}){
   const graphics=renderer(),hud=createHUD($('hud'))
   const guest=room&&!lobby.host
   const inputs={},arrived={}
-  for(const id of lobby?.occupied??[])inputs[id]={}
+  for(const id of lobby?.occupied??[])if(state.callsigns[id])inputs[id]={}
   const keys=controls(state.players[slot],pause)
   let paused=true,finished=false,first=true,destroyed=false
   let lastEvent=0,wasDead=false,damage=0,hit=0,attacker=null,zoom=0

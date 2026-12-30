@@ -1,4 +1,4 @@
-import { ground, spawns } from './map.js'
+import { ground, mapId, spawns } from './map.js'
 import { canSee, distance, eyeHeight, move, raycast } from './collision.js'
 import { botInput } from './bots.js'
 
@@ -15,13 +15,13 @@ export const SCAN = 65
 
 const pistol = { name: 'P12', mag: 14, damage: 26, rpm: 320, spread: .008, reload: 1.55 }
 export const WEAPONS = [
-  [{ name: 'S-9 DMR', mag: 16, damage: 45, rpm: 245, spread: .0018, reload: 2.2 }, pistol],
+  [{ name: 'AR-9S', mag: 30, damage: 28, rpm: 540, spread: .0026, reload: 2.2 }, pistol],
   [
     { name: 'AR-36', mag: 32, damage: 27, rpm: 690, spread: .0045, reload: 1.7 },
     pistol,
     { name: 'MG-58', mag: 65, damage: 29, rpm: 580, spread: .008, reload: 3.2 },
   ],
-  [{ name: 'K-5 SMG', mag: 26, damage: 19, rpm: 810, spread: .009, reload: 1.95 }, pistol],
+  [{ name: 'AR-5C', mag: 30, damage: 22, rpm: 750, spread: .0065, reload: 1.95 }, pistol],
 ]
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi))
@@ -52,6 +52,7 @@ function spawn(id) {
 export function createMatch(seed = 1) {
   return {
     seed: seed >>> 0, time: 0, players: Array.from({ length: 9 }, (_, i) => spawn(i)),
+    mapId, callsigns: Array(9).fill(''),
     owner: -1, hold: 0, capturing: -1, capture: 0, contested: false, winner: -1,
     events: [], sequence: 0,
   }

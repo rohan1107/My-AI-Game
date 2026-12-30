@@ -5,6 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import {createWorld} from './world.js'
+import {mapId} from './map.js'
 import {createActors} from './actors.js'
 import {eyeHeight,raycast} from './sim.js'
 import {$, options} from './common.js'
@@ -84,11 +85,31 @@ function fireFX(scene){
   return {shot,tick}
 }
 
-// A single renderer and static mountain are reused across deployments.
-let cached
+// Keep a single WebGL context. Release the previous battlefield, including
+// shadow maps, planar reflection, environment and custom shader textures.
+function disposeScene(scene){
+  const resources=new Set([scene.environment,scene.background])
+  scene.traverse(obj=>{
+    if(obj.geometry)resources.add(obj.geometry)
+    if(obj.shadow)resources.add(obj.shadow)
+    if(obj.isReflector || obj.isInstancedMesh)resources.add(obj)
+    if(!obj.material || obj.isReflector)return
+    for(const mat of [obj.material].flat()){
+      if(resources.has(mat))continue
+      resources.add(mat)
+      for(const value of Object.values(mat))if(value?.isTexture)resources.add(value)
+      for(const u of Object.values(mat.uniforms??{}))if(u?.value?.isTexture)resources.add(u.value)
+    }
+  })
+  for(const resource of resources)resource?.dispose?.()
+}
+
+let cached, gl
 export function renderer(){
-  if(cached)return cached
-  const gl=new T.WebGLRenderer({canvas:$('view'),powerPreference:'high-performance',antialias:false})
+  if(cached?.mapId===mapId)return cached
+  cached?.dispose()
+  cached=null
+  gl??=new T.WebGLRenderer({canvas:$('view'),powerPreference:'high-performance',antialias:false})
   gl.toneMapping=T.ACESFilmicToneMapping
   gl.toneMappingExposure=1.1
   const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,1300)
@@ -202,6 +223,12 @@ export function renderer(){
     if(Math.hypot(dx,dz)<.5||dx*d.x+dz*d.z<0)return input
     return {...input,yaw:Math.atan2(dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz))}
   }
-  cached={camera,render,adjust}
+  function dispose(){
+    disposeScene(scene)
+    for(const pass of pipeline.passes)pass.dispose()
+    pipeline.dispose()
+    gl.renderLists.dispose()
+  }
+  cached={mapId,camera,render,adjust,dispose}
   return cached
 }

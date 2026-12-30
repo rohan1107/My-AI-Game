@@ -1,10 +1,11 @@
-import { covers, spawns } from './map.js'
+import { covers, spawns, mapId } from './map.js'
 import { canSee, canWalk, distance, eyeHeight, walkable } from './collision.js'
 
 // Route round the solid objects only. Reuse a sparse visibility graph across
 // all nine bots, computing a path only when their destination is obstructed.
-let corners
+let corners, graphMap
 function buildGraph() {
+  graphMap = mapId
   corners = []
   for (const c of covers) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -24,7 +25,7 @@ function buildGraph() {
 
 function route(start, goal) {
   if (canWalk(start, goal)) return []
-  if (!corners) buildGraph()
+  if (graphMap !== mapId) buildGraph()
   const previous = new Map()
   const cost = new Map()
   const open = new Map()

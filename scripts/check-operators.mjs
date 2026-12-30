@@ -16,8 +16,9 @@ await writeFile('.qa/operators.html', `<!doctype html><link rel="icon" href="dat
   import '@fontsource/barlow-condensed/latin-700.css'
   import { createActors } from '/src/actors.js'
   import { createMatch } from '/src/sim.js'
+  import { selectMap } from '/src/map.js'
   import { names } from '/src/common.js'
-  Object.assign(window, { T, RoomEnvironment, GLTFExporter, GLTFLoader, createActors, createMatch, names })
+  Object.assign(window, { T, RoomEnvironment, GLTFExporter, GLTFLoader, createActors, createMatch, selectMap, names })
 </script>`)
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false }, cacheDir: '.qa/.vite-operators',
@@ -94,6 +95,18 @@ function checkPoses() {
       const muzzle = actor.muzzle()
       if (![...size, ...muzzle].every(Number.isFinite) || size.length() > 4 ||
           muzzle.distanceTo(root.position) > 3) fail('invalid bounds or muzzle')
+      const gun = root.getObjectByName('Weapon')
+      const tip = gun.worldToLocal(muzzle)
+      if (Math.abs(gun.geometry.boundingBox.min.z - tip.z) > .003) fail('shot origin missed barrel')
+      if (!p.weapon && -tip.z < .8) fail('expected a full-length rifle as the primary')
+      for (const side of ['Left', 'Right']) {
+        const hand = root.getObjectByName(side + 'Hand')
+        const wrist = root.getObjectByName(side + 'Forearm')
+        if (hand.parent !== gun) fail(side + ' grip is detached')
+        const end = wrist.localToWorld(new T.Vector3(0, -.291, 0))
+        const palm = hand.getWorldPosition(new T.Vector3())
+        if (end.distanceTo(palm) > .09) fail(side + ' wrist is too far from glove')
+      }
       if (label === 'idle' && (size.y < 1.55 || size.y > 2.1)) fail('standing height outside playable range')
       return size.y
     }
@@ -108,7 +121,10 @@ function checkPoses() {
     pose('down', { hp: 0, down: 3 })
     pose('respawn', { hp: 0, respawn: 2 })
     pose('redeploy')
-    pose('aim', { aim: true }, true)
+    pose('raise sights', { aim: true })
+    pose('look up', { aim: true, pitch: 1.3 })
+    pose('look down', { pitch: -1.3 })
+    pose('local scope', { aim: true }, true)
     pose('turn', { yaw: 1.7 })
     pose('idle')
     return root
@@ -119,9 +135,9 @@ function checkPoses() {
 async function studio() {
   await document.fonts.load('700 42px "Barlow Condensed"')
   const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d')
-  const w = 700, h = 1120, header = 120
+  const w = 700, h = 1120, header = 120, portrait = 650
   sheet.width = 3 * w
-  sheet.height = header + 2 * h
+  sheet.height = header + 2 * h + portrait
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true })
   renderer.setSize(w, h)
   renderer.toneMapping = T.ACESFilmicToneMapping
@@ -158,12 +174,14 @@ async function studio() {
     ctx.fillRect(w * i + 54, 40, 6, 40)
     ctx.fillStyle = '#e5edf4'
     ctx.fillText(names[i].toUpperCase(), w * i + 90, 60)
-    for (let row = 0; row < 2; row++) {
+    for (let row = 0; row < 3; row++) {
       const y = header + row * h
+      const detail = row === 2
+      selectMap(detail ? (i === 1 ? 1 : 2) : 0)
       ctx.save()
       ctx.translate(i * w, y)
       ctx.beginPath()
-      ctx.rect(1, 1, w - 2, h - 2)
+      ctx.rect(1, 1, w - 2, (detail ? portrait : h) - 2)
       ctx.clip()
       const steel = ctx.createRadialGradient(w * .48, h * .41, 0, w * .48, h * .41, h * .79)
       steel.addColorStop(0, '#75828b')
@@ -171,8 +189,8 @@ async function studio() {
       steel.addColorStop(1, '#26313a')
       ctx.fillStyle = steel
       ctx.fillRect(0, 0, w, h)
-      root.rotation.y = row ? .51 : Math.PI + .51
-      root.position.x = row ? .04 : -.04
+      root.rotation.y = detail ? Math.PI + .7 : row ? .51 : Math.PI + .51
+      root.position.x = detail ? -.08 : row ? .04 : -.04
       floor.position.y = new T.Box3().setFromObject(root, true).min.y
       ctx.save()
       ctx.translate(w / 2 + root.position.x * w / 1.36, h * .914)
@@ -183,13 +201,18 @@ async function studio() {
       ctx.fillStyle = contact
       ctx.fillRect(-235, -235, 470, 470)
       ctx.restore()
+      camera.zoom = detail ? 1.96 : 1
+      camera.position.y = detail ? 2.13 : 1.85
+      camera.lookAt(0, detail ? 1.465 : .9, 0)
+      camera.updateProjectionMatrix()
       renderer.render(scene, camera)
-      ctx.drawImage(renderer.domElement, 0, 0)
+      ctx.drawImage(renderer.domElement, 0, detail ? (portrait - h) / 2 : 0)
       ctx.restore()
     }
     root.rotation.y = root.position.x = 0
     scene.remove(root)
   }
+  selectMap(0)
   const small = document.createElement('canvas')
   small.width = sheet.width / 2
   small.height = sheet.height / 2
@@ -202,16 +225,14 @@ async function exportPose(i) {
   model.name = 'Frostline_' + names[i]
   // The in-game shader branches on a per-vertex surface ID. Rebuild these
   // surfaces as portable glTF material groups, sharing the mesh vertices.
-  const { uniformTexture } = await import('/src/operator/materials.js')
+  const { uniformTexture, dyes } = await import('/src/operator/materials.js')
   const { data, width, height } = uniformTexture().image
   function textile(camo) {
     const pixels = new Uint8Array(data.length)
     const srgb = n => Math.min(255, Math.round(255 * (1.055 * n ** (1 / 2.4) - .055)))
     for (let j = 0; j < data.length; j += 4) {
-      const r = data[j] / 255, grain = .18 + data[j + 1] / 255
-      pixels[j] = srgb(grain * (camo ? .18 + 1.16 * r : 1))
-      pixels[j + 1] = srgb(grain * (camo ? .21 + 1.15 * r : 1))
-      pixels[j + 2] = srgb(grain * (camo ? .24 + 1.14 * r : 1))
+      const ink = dyes[0][Math.round(data[j] / 64)], grain = .18 + data[j + 1] / 255
+      for (let i = 0; i < 3; i++) pixels[j + i] = srgb(grain * (camo ? ink[i] : 1))
       pixels[j + 3] = 255
     }
     const texture = new T.DataTexture(pixels, width, height)
@@ -227,6 +248,7 @@ async function exportPose(i) {
     { name: 'Ripstop', map: textile(false) }, { name: 'Snow camo', map: textile(true) },
     { name: 'Hardware', metalness: .56, roughness: .4 },
     { name: 'Optics', metalness: .42, roughness: .13 }, { name: 'Unit tape' },
+    { name: 'Skin and hair', roughness: .69 },
   ].map(props => new T.MeshStandardMaterial({ vertexColors: true, roughness: .86, ...props }))
   model.traverse(node => {
     if (!node.isMesh || !node.geometry.attributes.kit) return

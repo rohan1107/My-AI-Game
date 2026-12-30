@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { colors, names, powers, teams } from './common.js'
-import { ground, covers } from './map.js'
+import { ground, covers, mapId } from './map.js'
+import { drawCrosshair } from './crosshair.js'
 import { canSee, distance } from './collision.js'
 import { aidTarget, CAPTURE, COOLDOWN, eyeHeight, HOLD, isScanned, WEAPONS, ZONE } from './sim.js'
 
@@ -16,9 +17,10 @@ const fonts = { mono: '500 $px "IBM Plex Mono", monospace', bold: '700 $px "Barl
   regular: '600 $px "Barlow Condensed", sans-serif', body: '500 $px Barlow, sans-serif' }
 
 // Cache a shaded relief map derived from the actual playable heightfield.
-let chart
+let chart, chartMap
 function terrainChart() {
-  if (chart) return chart
+  if (chart && chartMap === mapId) return chart
+  chartMap = mapId
   chart = document.createElement('canvas')
   const n = chart.width = chart.height = 400
   const ctx = chart.getContext('2d')
@@ -49,10 +51,9 @@ export function createHUD(container) {
   container.append(canvas)
   const ctx = canvas.getContext('2d')
   const touch = matchMedia('(pointer:coarse)').matches
-  const relief = terrainChart()
   const point = new Vector3()
   let w, h, cx, cy, small, short, narrow, margin, bottom, instruments, scale
-  let feedback = '', fade = 0, lastEvent = 0
+  let feedback = '', fade = 0, lastEvent = 0, recoil = 0
   let state, me, camera, teamColor, flagColor, heading, spotted
 
   function resize() {
@@ -77,11 +78,11 @@ export function createHUD(container) {
     ctx.lineJoin = 'round'
   }
 
-  function text(label, x, y, size, color = white, align = 'left', font = 'bold') {
+  function text(label, x, y, size, color = white, align = 'left', font = 'bold', maxWidth = w) {
     ctx.fillStyle = color
     ctx.font = fonts[font].replace('$', size)
     ctx.textAlign = align
-    ctx.fillText(label, x, y)
+    ctx.fillText(label, x, y, maxWidth)
   }
   function box(x, y, width, height, fill) {
     ctx.fillStyle = fill
@@ -226,6 +227,15 @@ export function createHUD(container) {
       ctx.save()
       ctx.translate(x, y)
       const color = colors[p.team]
+      const callsign = state.callsigns[p.id]
+      const labelY = p.down ? -36 : -16
+      if (allied && callsign && (Math.abs(x - cx) > 84 || Math.abs(y + labelY - cy) > 32)) {
+        ctx.save()
+        shadow(1)
+        const labelX = clamp(x, 61, w - 61) - x
+        text(callsign, labelX, labelY, 15, white, 'center', 'regular', 114)
+        ctx.restore()
+      }
       if (p.down) {
         circle(0, 0, 10, '#08121dd9', color, 1.5)
         cross(0, 0, color, 6)
@@ -259,7 +269,7 @@ export function createHUD(container) {
     ctx.scale(k, k)
     ctx.translate(-me.x, -me.z)
     ctx.globalAlpha = .83
-    ctx.drawImage(relief, -100, -100, 200, 200)
+    ctx.drawImage(terrainChart(), -100, -100, 200, 200)
     circle(0, 0, ZONE, flagColor + '55', flagColor, 1.2 / k)
     ctx.restore()
     const angle = Math.atan(Math.tan(camera.fov * tau / 720) * camera.aspect)
@@ -313,10 +323,13 @@ export function createHUD(container) {
     box(x, y - 8, 3, 16, teamColor)
     text(teams[me.team].toUpperCase(), x + 11, y, 18, teamColor)
     text('/  ' + names[me.role].toUpperCase(), x + 70, y, 13, white, 'left', 'regular')
+    const labelWidth = Math.min(120, cx - x - 235)
+    text(state.callsigns[me.id], x + 139, y, 15, white, 'left', 'regular', labelWidth)
     let row = y + 26
     for (const p of state.players) {
       if (p.team !== me.team || p.id === me.id) continue
       text(names[p.role], x, row, 14, white, 'left', 'body')
+      text(state.callsigns[p.id], x + 139, row, 15, white, 'left', 'regular', labelWidth)
       if (p.hp) {
         box(x + 67, row - 2, 62, 4, '#0b1922ab')
         box(x + 67, row - 2, 62 * p.hp / 100, 4, teamColor)
@@ -352,6 +365,7 @@ export function createHUD(container) {
       box(0, h - 161, w, 161, gradient(0, h, 0, h - 161, '#040d17bb', '#040d1700'))
       shadow()
       text(gun.name, x + 2, y - 57, 16, white, 'left', 'regular')
+      if (me.weapon === 0) text('AUTO', x + 96, y - 57, 12, muted, 'right', 'mono')
       text(String(ammo).padStart(2, '0'), x, y - 22, 51, ammo <= gun.mag * .2 ? orange : white)
       text('/ ' + me.reserve[me.weapon], x + 53, y - 16, 22, muted, 'left', 'regular')
       box(x + 113, y - 54, 1, 51, '#c1d5e45e')
@@ -362,11 +376,11 @@ export function createHUD(container) {
         box(x + 135 + i * 26, y - 11, 24, 6, '#d7e5ec4f')
         box(x + 135 + i * 26, y - 11, 24 * clamp(me.hp / 20 - i, 0, 1), 6, danger)
       }
-      box(x + 284, y - 54, 1, 51, '#c1d5e45e')
-      key('Q', x + 306, y - 35, 22, accent)
-      text(powers[me.role].toUpperCase(), x + 338, y - 35, 17)
-      text(ability, x + 338, y - 11, 13, accent, 'left', 'regular')
-      box(x + 306, y - 12, 22 * (1 - me.cooldown / COOLDOWN), 2, accent)
+      box(x - 6, y - 113, 277, 34, gradient(x, y, x + 270, y, '#06101d9e', '#06101d55'))
+      key('Q', x, y - 96, 22, accent)
+      text(powers[me.role].toUpperCase(), x + 32, y - 96, 17)
+      text(ability, x + 262, y - 96, 14, accent, 'right', 'regular')
+      if (!ready) box(x, y - 79, 262 * (1 - me.cooldown / COOLDOWN), 2, accent)
       if (w > 1120) {
         key('TAB', cx - 78, y - 16, 32, muted)
         text('Scores', cx - 38, y - 16, 13, white, 'left', 'body')
@@ -399,20 +413,9 @@ export function createHUD(container) {
 
   function reticle(zoom, hit) {
     if (!me.hp) return
-    ctx.save()
-    ctx.translate(cx, cy)
-    if (zoom < 1) {
-      ctx.globalAlpha = (1 - zoom) * (me.sprint ? .53 : 1)
-      const gap = me.sprint ? 15 : me.moving ? 10 : me.crouch ? 5 : 7
-      shadow(1)
-      for (let i = 0; i < 4; i++) {
-        ctx.rotate(tau / 4)
-        box(-.9, gap, 1.8, 7, white)
-      }
-      circle(0, 0, 1.35, white)
-      ctx.shadowColor = 'transparent'
-    }
     if (zoom > 0) {
+      ctx.save()
+      ctx.translate(cx, cy)
       ctx.globalAlpha = zoom
       const r = Math.min(132, cy * .42, cx * .52) * (1.17 - .17 * zoom)
       const tint = gradient(0, -r, 0, r, '#3457692b', '#43768f0d')
@@ -424,22 +427,10 @@ export function createHUD(container) {
         box(-1, r - 13, 2, 11, '#0d1928b3')
         box(-1, r - 9, 2, 3, '#cad8dba3')
       }
-      ctx.shadowColor = '#ff1900'
-      ctx.shadowBlur = 9
-      circle(0, 0, 2.6, '#ff2510')
-      circle(0, 0, .9, '#ffe3cb')
-      ctx.shadowColor = 'transparent'
+      ctx.restore()
     }
-    if (hit > 0) {
-      ctx.globalAlpha = Math.sqrt(hit)
-      ctx.rotate(tau / 8)
-      shadow()
-      for (let i = 0; i < 4; i++) {
-        ctx.rotate(tau / 4)
-        box(-1.15, 7 + 2 * hit, 2.3, 9, hit > .8 ? orange : white)
-      }
-    }
-    ctx.restore()
+    const spread = (me.sprint ? 8 : me.moving ? 3 : me.crouch ? -2 : 0) + recoil
+    drawCrosshair(ctx, cx, cy, { zoom, spread, hit, sprint: me.sprint })
   }
 
   function prompts(zoom) {
@@ -459,25 +450,26 @@ export function createHUD(container) {
       const aid = target && (me.help >= 0 || (!me.reload && !me.aim && zoom < .1))
       if (aid) {
         label = (touch ? '' : 'HOLD TO ') + (target.down ? 'REVIVE ' : 'HEAL ') +
-          (target === me ? 'SELF' : names[target.role].toUpperCase())
+          (target === me ? 'SELF' : state.callsigns[target.id] || names[target.role].toUpperCase())
         progress = me.progress
       } else if (me.reload) {
         label = 'RELOADING'
         progress = 1 - me.reload / WEAPONS[me.role][me.weapon].reload
       } else if (!me.ammo[me.weapon]) label = 'OUT OF AMMO'
       if (label) {
-        const width = aid && !touch ? 194 : 124
+        const named = aid && target !== me && state.callsigns[target.id]
+        const width = Math.min(w - 24, (aid && !touch ? 194 : 124) + (named ? 72 : 0))
         const left = cx - width / 2
         box(left, row - 16, width, 32, '#07101bd1')
         if (aid && !touch) key('F', left + 8, row, 21)
-        text(label, cx + (aid && !touch ? 14 : 0), row, 15, white, 'center')
+        text(label, cx + (aid && !touch ? 14 : 0), row, 15, white, 'center', 'bold', width - (aid && !touch ? 48 : 14))
         box(left, row + 15, progress * width, 2, orange)
       }
     }
     if (fade > 0 && me.hp) {
       ctx.globalAlpha = Math.min(1, fade * 3)
       const y = zoom > .2 && !small ? cy - 164 : row - cy > 70 ? row - 41 : cy - 39
-      text(feedback, cx, y, 17, white, 'center')
+      text(feedback, cx, y, 17, white, 'center', 'bold', w - 32)
     }
     ctx.restore()
   }
@@ -508,7 +500,9 @@ export function createHUD(container) {
       for (const p of state.players) {
         if (p.team !== i) continue
         const row = y + 35 + 33 * p.role
-        text(names[p.role] + (p === me ? '  ·  You' : ''), -204, row, 16, p === me ? orange : white, 'left', 'body')
+        const callsign = state.callsigns[p.id]
+        const operator = (callsign ? callsign + '  ·  ' : '') + names[p.role] + (p === me ? '  ·  You' : '')
+        text(operator, -204, row, 16, p === me ? orange : white, 'left', 'body', 169)
         text(p.down ? 'DOWN' : p.respawn ? 'OUT' : p.hp + ' HP', 1, row, 14, p.hp ? muted : orange, 'center')
         text(p.kills, 135, row, 15, white, 'right', 'mono')
         text(p.deaths, 217, row, 15, white, 'right', 'mono')
@@ -529,20 +523,22 @@ export function createHUD(container) {
     spotted = state.players.filter(p => p.id !== id && !p.respawn &&
       (p.team === me.team || isScanned(state, me.team, p) || (p.hp && distance(p, me) <= 38 && canSee(me, p))))
     fade -= dt
+    recoil *= Math.exp(-dt * 16)
     for (const e of state.events) {
       if (e.id <= lastEvent) continue
       lastEvent = e.id
       if (e.by !== id) continue
       const target = state.players[e.target]
+      if (e.type === 'shot') recoil = me.role === 1 ? 2 : 3.5
       if (e.type === 'down') {
-        feedback = 'ENEMY DOWN  /  ' + teams[target.team].toUpperCase()
+        feedback = 'ENEMY DOWN  /  ' + (state.callsigns[target.id] || teams[target.team].toUpperCase())
         fade = 1.7
       } else if (e.type === 'shot' && e.head && e.damage) {
         feedback = 'HEADSHOT'
         fade = .8
       } else if (e.type === 'revive' || e.type === 'heal') {
         feedback = (e.type === 'revive' ? 'REVIVED' : 'HEALED') +
-          (target === me ? '' : '  /  ' + names[target.role].toUpperCase())
+          (target === me ? '' : '  /  ' + (state.callsigns[target.id] || names[target.role].toUpperCase()))
         fade = 1.4
       }
     }

@@ -1,14 +1,21 @@
-import { covers, ground } from './map.js'
+import { covers, ground, mapId } from './map.js'
 
 export const eyeHeight = p => p.crouch ? 1.08 : 1.55
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const radius = .34
 const limit = 100
-const boxes = covers.map(c => ({
-  left: c.x - c.w / 2, right: c.x + c.w / 2,
-  back: c.z - c.d / 2, front: c.z + c.d / 2,
-  top: ground(c.x, c.z) + c.h,
-}))
+let cachedId, boxes
+function obstacles() {
+  if (cachedId !== mapId) {
+    boxes = covers.map(c => ({
+      left: c.x - c.w / 2, right: c.x + c.w / 2,
+      back: c.z - c.d / 2, front: c.z + c.d / 2,
+      top: ground(c.x, c.z) + c.h,
+    }))
+    cachedId = mapId
+  }
+  return boxes
+}
 
 function inside(x, z, b, pad) {
   return x > b.left - pad && x < b.right + pad &&
@@ -22,7 +29,7 @@ export function move(p, dx, dz) {
   const scale = Math.max(1, Math.hypot(x, z) / limit)
   x /= scale
   z /= scale
-  for (const b of boxes) {
+  for (const b of obstacles()) {
     if (inside(x, p.z, b, radius)) x = p.x
     if (inside(x, z, b, radius)) z = p.z
   }
@@ -36,7 +43,7 @@ export function move(p, dx, dz) {
 function firstBox(a, dx, dz, max, pad, dy = 0) {
   const ix = 1 / (dx || 1e-12)
   const iz = 1 / (dz || 1e-12)
-  for (const b of boxes) {
+  for (const b of obstacles()) {
     const xa = (b.left - pad - a.x) * ix
     const xb = (b.right + pad - a.x) * ix
     const za = (b.back - pad - a.z) * iz
@@ -56,7 +63,7 @@ export function canWalk(a, b) {
 
 export function walkable(p) {
   return Math.hypot(p.x, p.z) < limit &&
-         !boxes.some(b => inside(p.x, p.z, b, radius))
+         !obstacles().some(b => inside(p.x, p.z, b, radius))
 }
 
 function terrain(a, dx, dy, dz, max) {

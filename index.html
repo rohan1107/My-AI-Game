@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <meta name="theme-color" content="#0d151c">
-<meta name="description" content="Three squads. One mountain relay. Fight for 60 seconds of flag control in Frostline, a third-person tactical browser shooter.">
+<meta name="description" content="Three squads. Three battlegrounds. Fight for 60 seconds of flag control in Frostline, a third-person tactical browser shooter.">
 <link rel="icon" href="/mark.svg">
 <link rel="preload" as="image" href="/alpine.webp">
 <title>Frostline — Capture the Flag</title>
@@ -21,6 +21,10 @@
       <button data-page="settings">Settings</button>
     </nav>
     <div class="right">
+      <label class="profile"><i data-lucide="user-round"></i>
+        <input id="callsign" type="text" placeholder="Enter your name" aria-label="Player name" autocomplete="off" spellcheck="false" maxlength="14">
+        <i data-lucide="pencil"></i>
+      </label>
       <button id="sound" class="icon" title="Toggle sound" aria-label="Toggle sound"></button>
       <button id="full" class="icon" title="Toggle fullscreen" aria-label="Toggle fullscreen"></button>
     </div>
@@ -28,9 +32,9 @@
   <main>
     <h1>FROSTLINE</h1>
     <div class="mode"><i data-lucide="flag"></i>Capture the flag <span class="slash"></span><em>3v3v3</em></div>
-    <p class="brief">Capture the summit flag and hold it for <strong>60 seconds.</strong></p>
+    <p class="brief">Capture the central flag and hold it for <strong>60 seconds.</strong></p>
     <section aria-label="Choose your class">
-      <h2>Select class</h2>
+      <h2>Select class <span id="rifle"></span></h2>
       <div id="roles">
         <button aria-pressed="true"><span><i data-lucide="scan-eye"></i>Recon</span></button>
         <button aria-pressed="false"><span><i data-lucide="chevrons-up"></i>Assault</span></button>
@@ -45,7 +49,10 @@
   </main>
   <footer>
     <button class="controls" data-page="controls"><i data-lucide="keyboard"></i> Controls</button>
-    <div class="location"><i data-lucide="map-pin"></i><div><b>Kestrel Ridge</b><small>46°31′ N &nbsp; 10°35′ E &nbsp; // &nbsp; 3,482 M</small></div></div>
+    <button class="location" id="mapPicker" aria-haspopup="dialog">
+      <img id="mapThumb" alt=""><span><small>Change map</small><b id="mapName">Kestrel Ridge</b></span>
+      <i data-lucide="chevron-up"></i>
+    </button>
   </footer>
 </div>
 <div id="game" hidden>

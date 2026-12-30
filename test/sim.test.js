@@ -109,6 +109,53 @@ test('hitscan clips against terrain and physical cover, and distinguishes headsh
   assert.ok(Math.abs(terrain.y) < .03)
 })
 
+test('each primary rifle sustains its rated fire, stops on release and reloads when empty', () => {
+  for (const role of [0, 1, 2]) {
+    const gun = WEAPONS[role][0]
+    assert.match(gun.name, /^AR-/)
+    assert.ok(gun.mag >= 30 && gun.rpm >= 500)
+    for (const hz of [30, 60, 120]) {
+      const state = createMatch()
+      const p = state.players[role]
+      const inputs = idle()
+      const tick = () => step(state, inputs, 1 / hz)
+      inputs[p.id] = { fire: true, pitch: 1 }
+      for (let i = 0; i < hz; i++) tick()
+      const spent = Math.ceil(gun.rpm / 60)
+      assert.equal(p.ammo[0], gun.mag - spent)
+      assert.equal(state.events.filter(e => e.type === 'shot').length, spent)
+      inputs[p.id].fire = false
+      step(state, inputs, .3)
+      assert.equal(p.ammo[0], gun.mag - spent)
+      inputs[p.id].fire = true
+      for (let i = 0; !p.reload && i < 4 * hz; i++) tick()
+      assert.equal(p.ammo[0], 0)
+      close(p.reload, gun.reload)
+      step(state, inputs, gun.reload - .05)
+      assert.equal(p.ammo[0], 0)
+      assert.equal(p.reserve[0], gun.mag * 5)
+      step(state, inputs, .05)
+      assert.equal(p.ammo[0], gun.mag - 1)
+      assert.equal(p.reserve[0], gun.mag * 4)
+    }
+  }
+})
+
+test('a held trigger only fires the remaining reserve after the last partial reload', () => {
+  const state = createMatch()
+  const inputs = idle()
+  const p = state.players[1]
+  p.ammo[0] = 1
+  p.reserve[0] = 3
+  inputs[p.id] = { fire: true, pitch: 1 }
+  step(state, inputs, 5)
+  assert.equal(state.sequence, 4)
+  assert.equal(p.ammo[0], 0)
+  assert.equal(p.reserve[0], 0)
+  assert.equal(p.reload, 0)
+  assert.equal(p.ammo[1], WEAPONS[p.role][1].mag)
+})
+
 test('fire consumes rounds, knocks an enemy, then bleedout and respawn restore their loadout', () => {
   const state = createMatch(83)
   const a = state.players[0], b = state.players[3]
@@ -116,7 +163,7 @@ test('fire consumes rounds, knocks an enemy, then bleedout and respawn restore t
   place(a, 0, 2)
   place(b, 0, -2)
   inputs[a.id] = { fire: true, aim: true }
-  step(state, inputs, .32)
+  step(state, inputs, .2)
   assert.equal(a.ammo[0], WEAPONS[0][0].mag - 2)
   assert.equal(b.hp, 0)
   assert.ok(b.down > 0)

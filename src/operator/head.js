@@ -3,7 +3,7 @@ import { BufferGeometry, Float32BufferAttribute } from 'three'
 const { sin, cos, abs, PI, pow, floor, min, max } = Math
 const tau = PI*2
 const black = 0x191f22, rubber = 0x272f31, graphite = 0x424d50
-const strap = 0x575f5e, steel = 0x828d89, orange = 0xff6922
+const strap = 0x535445, steel = 0x828d89, orange = 0xff6922
 const signedPow = (n,p) => Math.sign(n)*pow(abs(n),p)
 
 // A small patch of curved surface, batched with the rest of the head by the
@@ -25,67 +25,119 @@ function surface(b,c,cols,rows,point,flip=false) {
 }
 
 function face(b,role) {
-  b.loft(0x262f33,[
-    [-.138,.067,.088,0,-.011],[-.115,.078,.108,0,-.014],
-    [-.087,.096,.119,0,-.009],[-.035,.109,.128],
-    [.012,.117,.137],[.078,.118,.135],[.122,.099,.111],[.155,.044,.047]
-  ],20,.88,.002)
-  // Fitted balaclava, formed over the bridge and tucked in at the jaw.
-  const mask=role===2?0x7e898c:0x373f42
+  const skin = color=>({kind:5,color})
+  const flesh=skin([0xb88060,0x986045,0xcf9170][role])
+  const lip=skin([0x925543,0x824736,0xaa6554][role])
+  const shadow=skin(0x492d23), hair=skin([0x50382d,0x28201c,0x513222][role])
+  // Cheekbones, temples, jaw angle and chin. The back of the skull rounds
+  // off more quickly than the face, which slopes forward at the mouth.
   const profile=[
-    [-.13,.076,.131],[-.105,.097,.146],[-.087,.105,.15],
-    [-.072,.107,.15],[-.051,.114,.153],[-.024,.117,.155],[.007,.124,.152]
+    [-.134,.018,.022,-.088],[-.129,.045,.045,-.073],[-.119,.068,.069,-.056],
+    [-.101,.084,.082,-.039],[-.079,.094,.102,-.026],[-.069,.096,.11,-.018],
+    [-.055,.099,.114,-.012],[-.038,.101,.12,-.007],[-.011,.107,.129,-.002],
+    [.006,.108,.134],[.021,.105,.131],[.043,.105,.134],[.061,.111,.139],
+    [.085,.113,.138],[.119,.103,.121],[.153,.058,.073]
   ]
-  surface(b,mask,20,profile.length-1,(u,v,j)=>{
-    const [y,x,z]=profile[j], a=(u-.5)*PI, bridge=pow(cos(a),20)
-    return [x*sin(a),y+.023*bridge*v*v,-z*cos(a)-.023*bridge*v*v]
+  const faceAt=(a,i)=>{
+    const [height,w,d,z=0]=profile[i], c=cos(a), s=sin(a)
+    const jaw=max(0,-height*8), cheek=max(0,1-abs(height+.006)*22)
+    return [w*signedPow(s,.89),height+jaw*jaw*(1+c)*.032,
+      z+d*signedPow(c,c>0?1:.76)-.007*cheek*pow(sin(a*2),2)]
+  }
+  const start=b.kinds.length
+  surface(b,flesh,42,profile.length-1,(u,v,i)=>faceAt(u*tau,i))
+  // Deepen tone under the helmet, glasses, stubble and jaw. Give the
+  // exposed cheekbones more warmth to break up the flat skin colour.
+  for(let i=start;i<b.kinds.length;i++){
+    const x=abs(b.positions[3*i]),y=b.positions[3*i+1]
+    const blush=Math.exp(-(((x-.069)/.035)**2+(y/.027)**2))
+    const occ=.96-.37*Math.exp(-((y-.033)**2)/.0018)-.24*max(0,min(1,(-y-.043)*23))
+    b.colors[3*i]*=occ+.085*blush
+    b.colors[3*i+1]*=occ-.08*blush
+    b.colors[3*i+2]*=occ-.08*blush
+  }
+  // The bridge rolls into a flattened tip. Recessed nostrils sit under
+  // separate alar wings, just below the nose pads of the glasses.
+  const bridge=[[-.038,.008,.127],[-.034,.02,.146],[-.028,.024,.158],
+    [-.021,.022,.165],[-.014,.018,.162],[.003,.016,.15],[.036,.015,.135]]
+  surface(b,flesh,14,bridge.length-1,(u,v,i)=>{
+    const [y,w,d]=bridge[i], x=2*u-1
+    return [x*w,y+.004*x*x,-d+(d-.121)*x*x]
   },true)
-  for (const side of [-1,1]) {
-    b.cord(rubber,[[side*.112,.013,-.031],[side*.101,-.061,-.068],
-      [side*.076,-.11,-.097],[side*.026,-.128,-.125]],.006,6,4)
-    for (let i=0;i<5;i++) b.box(black,side*(.012+i*.009),-.061,-.152+i*.002,
-      .004,.025,.005,0,-side*.24,side*.14)
-    b.cord(mask,[[side*.04,-.105,-.14],[side*.071,-.074,-.12],
-      [side*.087,-.047,-.105],[side*.108,-.013,-.067]],.002,8,4)
-  }
-  // The rim turns around the temples. Its lower edge clears the nose.
-  function goggles(c,d,h,angle){
-    surface(b,c,22,5,(u,v)=>{
-      const a=(u-.5)*angle, bridge=pow(max(0,cos(a*2.2)),8)
-      const f=1-.56*pow(abs(2*u-1),4)
-      const r=d+.006*sin(v*PI)
-      return [(r+.118)*sin(a),.034+(2*v-1)*h*f+.021*bridge*(1-v),
-        -(.147+r)*cos(a)-.005]
-    },true)
-  }
-  goggles(black,.012,.055,2.89)
-  goggles(b.metal(graphite),.017,.048,2.76)
-  goggles(b.glass(0x314751),.021,.038,2.4)
-  b.box(black,0,-.006,-.16,.032,.019,.015)
   for(const s of [-1,1]){
-    b.cord(b.metal(0x707877),[[s*.009,.078,-.16],[s*.079,.078,-.14],
-      [s*.121,.072,-.082],[s*.132,.057,-.035]],.003,10,4)
-    b.box(rubber,s*.124,.036,-.061,.009,.048,.024,0,-s*.35)
-    b.box(b.metal(steel),s*.13,.039,-.063,.012,.013,.019,0,-s*.35)
+    b.oval(flesh,.017*s,-.027,-.14,.022,.015,.024)
+    b.oval(shadow,.013*s,-.032,-.149,.011,.004,.009,0,0,-.27*s)
+    b.oval(lip,.013*s,-.061,-.127,.034,.009,.009,0,0,.12*s)
+    b.cord(shadow,[[0,-.066,-.132],[.014*s,-.066,-.131],[.03*s,-.068,-.124]],.0019,5)
+    b.cord(strap,[[.115*s,.022,-.029],[.106*s,-.016,-.05],[.092*s,-.049,-.068],
+      [.075*s,-.09,-.093],[.024*s,-.135,-.094]],.009,10)
   }
-  if(role!==0)return
-  // Twin optical tubes with independent knurled rings and amber front glass.
-  b.box(black,0,.057,-.183,.155,.032,.048)
+  b.oval(lip,0,-.072,-.127,.045,.011,.012)
+  // An uneven beard line follows the same skin surface.
+  if(role===1){
+    const beard=(a,v)=>{
+      const edge=min(7.7,4+abs(a)*2.45-.65*sin(4*abs(a)))+b.random()*.34
+      const h=v*edge, i=floor(h)
+      const p=faceAt(PI+a,i),q=faceAt(PI+a,i+1)
+      const length=.008*(1-v*.82)+b.random()*.0025
+      return [p[0]+(q[0]-p[0])*(h-i)-sin(a)*length,
+        p[1]+(q[1]-p[1])*(h-i)-length-.006*max(0,1-abs(a)*3),
+        p[2]+(q[2]-p[2])*(h-i)-cos(a)*length]
+    }
+    surface(b,hair,56,9,(u,v)=>beard((2*u-1)*1.73,v))
+    for(const s of [-1,1]){
+      b.oval(hair,s*.022,-.051,-.129,.053,.017,.014,0,s*-.28,-s*.28)
+      b.cord(hair,[[s*.034,-.051,-.124],[s*.046,-.066,-.12],[s*.055,-.085,-.111]],.006,5)
+    }
+  }
+  surface(b,hair,32,6,(u,v,i)=> {
+    const a=(2*u-1)*1.58, p=faceAt(a,5+i)
+    return [p[0]*1.036,p[1]+abs(a)*.02+(i===0?b.random()*.006:0),p[2]*1.031]
+  })
+  // Two individual swept polycarbonate lenses, with a slim frame,
+  // nose bridge, and temple arms disappearing beneath the ear cups.
+  const tint=[0x5c391e,0x1e2527,0x374643][role]
   for(const s of [-1,1]){
-    const x=s*.051
-    b.tube(b.metal(graphite),x,.034,-.181,.045,.063,PI/2)
-    b.tube(black,x,.034,-.213,.047,.036,PI/2)
-    for (let i=0;i<3;i++) b.tube(b.metal(strap),x,.034,-.204-.008*i,.049,.003,PI/2)
-    b.tube(b.metal(0x5e605b),x,.034,-.231,.036,.006,PI/2)
-    b.tube(black,x,.034,-.234,.031,.005,PI/2)
-    b.tube(b.glass(0xb66f32),x,.034,-.237,.024,.003,PI/2)
-    b.tube(b.glass(0x4a392a),x,.038,-.239,.018,.003,PI/2)
-    b.tube(0xffdfa6,x-.009,.043,-.241,.004,.002,PI/2)
-    b.tube(b.metal(steel),x,.085,-.189,.012,.022)
-    b.tube(black,x,.095,-.189,.018,.01)
+    const lens=(c,size,out)=>{
+      surface(b,c,22,4,(u,v)=>{
+        const a=u*tau, scale=(1-v)*size
+        const x=.053+scale*.046*signedPow(sin(a),.76)
+        const y=.031+scale*.028*signedPow(cos(a),.79)+.085*(x-.05)
+        return [s*x,y,-.154+.063*pow(x/.108,2.4)-out-.003*v]
+      },s<0)
+    }
+    lens(black,1.08,.001)
+    lens(b.glass(tint),.92,.004)
+    b.cord(black,[[0,.048,-.154],[s*.065,.061,-.142],[s*.096,.052,-.11],
+      [s*.114,.036,-.072],[s*.115,.028,.012]],.0055,9)
+    b.cord(steel,[[s*.098,.047,-.108],[s*.106,.041,-.095],[s*.111,.036,-.083]],.002,4)
   }
-  b.box(b.metal(black),0,.069,-.191,.05,.022,.034)
-  b.box(steel,0,.077,-.21,.03,.008,.007)
+  b.cord(black,[[-.016,.025,-.153],[0,.03,-.155],[.016,.025,-.153]],.004,5)
+}
+
+function faceWrap(b){
+  // The scout's knit gaiter is pulled over the bridge and gathered in
+  // diagonal folds under the chin. Keep the boom mic outside the fabric.
+  const rows=[
+    [-.196,.109,.105],[-.18,.123,.119],[-.162,.114,.123],[-.152,.113,.133],
+    [-.143,.102,.126],[-.134,.105,.134],[-.12,.101,.143],[-.108,.106,.146],
+    [-.098,.104,.141],[-.087,.109,.148],[-.069,.11,.148],[-.051,.111,.149],
+    [-.033,.114,.149],[-.021,.112,.146],[-.015,.113,.146]
+  ]
+  function point(u,i,out=0){
+    const [y,w,d]=rows[i], a=(u-.5)*3.82, c=cos(a)
+    const bridge=pow(max(0,c),20)*max(0,(i-9)/5)
+    const pleat=sin(a*3+i*.53)*.009+sin(a*5-i*.6)*.006
+    const fold=min(1,(14-i)*.25)*pleat
+    return [(w+out)*sin(a), y+fold+.028*bridge+.017*a*a/4,
+      -(d+out+fold*.39)*signedPow(c,.81)-.031*bridge]
+  }
+  surface(b,0x2c302f,38,14,(u,v,i)=>point(u,i),true)
+  surface(b,0x444842,38,1,(u,v,i)=>point(u,i+13,.002),true)
+  for(const s of [-1,1]){
+    b.cord(0x4e514a,[[s*.012,.005,-.174],[s*.038,-.023,-.154],
+      [s*.072,-.073,-.126],[s*.08,-.124,-.111],[s*.081,-.16,-.096]],.0022,13)
+  }
 }
 
 function headset(b,role) {
@@ -127,7 +179,7 @@ function rearPatch(b,y,z) {
 }
 
 function helmet(b,medic) {
-  const paint=medic?0xd5dcd9:0x525c60
+  const paint=medic?0xb9c0b8:0x74776d
   // The rim drops over the nape and sweeps up above the earpieces.
   const shell=[
     [.024,.132,.157],[.031,.146,.171],[.071,.151,.173],[.106,.145,.162],
@@ -146,7 +198,7 @@ function helmet(b,medic) {
   })
   for(const s of [-1,1]){
     // Raised aramid loop panel on each side of the crown.
-    surface(b,medic?0xb7c2c3:0x384043,7,4,(u,v,j)=>{
+    surface(b,medic?0x878c7e:0x44493e,7,4,(u,v,j)=>{
       const a=s*(.55+u*1.62)
       const [x,y,z]=point(a,j+2,.002)
       return [x,y+.002,z]
@@ -158,6 +210,12 @@ function helmet(b,medic) {
       [s*.071,.103,.146],[s*.066,.068,.178]],.004,15,5)
     b.box(b.metal(rubber),s*.073,.048,.156,.021,.061,.036,0,s*.37)
     b.box(strap,s*.073,.058,.171,.016,.02,.019,0,s*.37)
+    // Retention elastic follows the shell around the rails, with the
+    // ends tucked under the hook-and-loop strip at the counterweight.
+    for(const y of [.067,.098]){
+      b.cord(strap,[[s*.06,y,.17],[s*.091,y+.01,.141],
+        [s*.127,y+.013,.094],[s*.142,y+.016,.052]],.004,9)
+    }
   }
   // Mount at the brow, low profile beacon and counterweight.
   b.pad(b.metal(graphite),0,.129,-.152,.094,.087,.033,.52)
@@ -180,7 +238,8 @@ function helmet(b,medic) {
   b.box(steel,0,-.055,.156,.017,.004,.003)
   b.pad(rubber,0,.184,.012,.069,.029,.083)
   b.box(orange,0,.199,.031,.037,.004,.018)
-  b.pad(b.metal(rubber),0,.046,.173,.154,.077,.051,-.04)
+  b.loft(strap,[[.005,.061,.016,0,.17],[.012,.078,.023,0,.171],
+    [.062,.079,.025,0,.172],[.082,.071,.02,0,.168]],14,.49,.002)
   b.box(strap,0,.081,.18,.115,.009,.024)
   rearPatch(b,.046,.199)
   if(medic){
@@ -201,7 +260,7 @@ function hood(b) {
   // The same curved profile shapes the cowl and the overlapping camouflage
   // strips. The crown wraps around the brow and the lower hem opens over the face.
   const profile=[
-    [-.12,.179,.18,.022,2.1],[-.093,.17,.181,.021,2.11],
+    [-.18,.208,.214,.028,2.1],[-.112,.176,.191,.025,2.11],
     [-.033,.163,.18,.019,2.03],[.036,.16,.177,.016,2.04],
     [.071,.158,.177,.009,2.23],[.095,.158,.183,.002,PI],
     [.123,.146,.17,.005,PI],[.161,.116,.141,.011,PI],
@@ -211,7 +270,7 @@ function hood(b) {
     const j=min(floor(h),profile.length-2), f=h-j
     const mix=i=>profile[j][i]*(1-f)+profile[j+1][i]*f
     const fold=sin(a*12+.46*h)+.47*sin(a*23-.43*h)
-    const r=out+.008*fold*min(1,(10-h)*.33)
+    const r=out+.009*fold*min(1,(10-h)*.33)
     return [(mix(1)+r)*sin(a),mix(0)+.003*sin(a*9+h),mix(3)+(mix(2)+r)*cos(a)]
   }
   surface(b,b.camo(0x778584),48,10,(u,v,j)=>at((u*2-1)*profile[j][4],j))
@@ -222,12 +281,12 @@ function hood(b) {
       const a=(2*(i+b.random())/amount-1)*(j===3?PI:2)
       const start=2.05+j*2.21+b.random()*1.34
       const end=max(.02,start-1.85-b.random()*2.3,j===3&&abs(a)>2?5:0)
-      const w=.027+b.random()*.078, sway=.17*b.random()-.085
-      const depth=b.random()*.012+.007, twist=b.random()*tau
-      const tip=b.random()*.023
+      const w=.038+b.random()*.108, sway=.21*b.random()-.105
+      const depth=b.random()*.025+.009, twist=b.random()*tau
+      const tip=b.random()*(j===0?.056:.032)
       const shade=tones[floor(b.random()*tones.length)]
       surface(b,b.camo(shade),1,6,(u,v)=>{
-        const angle=a+sway*(1-v)+(u-.5)*w*(.57+.43*sin(v*PI))+.019*sin(twist+7*v)
+        const angle=a+sway*(1-v)+(u-.5)*w*(.53+.47*sin(v*PI))+.041*sin(twist+7*v)
         const h=end+(start-end)*v+.26*(u-.5)*(1-v)
         const p=at(angle,max(0,h),depth*(1-v*v)+.005*sin(6*v+twist+2*u)-.003*v)
         p[1]-=tip*(1-v)*(1-u*.64)
@@ -243,6 +302,7 @@ function hood(b) {
 
 export function buildHead(b,role) {
   face(b,role)
+  if(role===0)faceWrap(b)
   headset(b,role)
   if(role===0)hood(b)
   else helmet(b,role===2)
